@@ -57,7 +57,7 @@ final class ShosStore: ObservableObject {
 
     var elapsedSeconds: Int {
         guard let start = startedAt else { return 0 }
-        return max(0, Int(Date().now.timeIntervalSince(start)))
+        return max(0, Int(Date().timeIntervalSince(start)))
     }
 
     init() {
