@@ -167,8 +167,9 @@ struct AgentView: View {
 
     private func pickTool(_ hint: ToolHint) {
         switch hint.kind {
-        case .files: importing = true
-        case .other:
+        case .files:
+            importing = true
+        case .ask, .other:
             store.draft = hint.prompt
             store.send()
         }

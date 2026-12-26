@@ -159,7 +159,7 @@ final class ShosStore: ObservableObject {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
-            let data = try url.bookmarkData(options: [.withSecurityScope],
+            let data = try url.bookmarkData(options: [],
                                             includingResourceValuesForKeys: nil,
                                             relativeTo: nil)
             sandboxBookmark = data
@@ -180,11 +180,11 @@ final class ShosStore: ObservableObject {
         guard let sandboxBookmark else { return nil }
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: sandboxBookmark,
-                                 options: [.withSecurityScope],
+                                 options: [],
                                  relativeTo: nil,
                                  bookmarkDataIsStale: &stale) else { return nil }
         _ = url.startAccessingSecurityScopedResource()
-        if stale, let fresh = try? url.bookmarkData(options: [.withSecurityScope],
+        if stale, let fresh = try? url.bookmarkData(options: [],
                                                     includingResourceValuesForKeys: nil,
                                                     relativeTo: nil) {
             self.sandboxBookmark = fresh
@@ -198,7 +198,7 @@ final class ShosStore: ObservableObject {
         guard let data else { return nil }
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: data,
-                                 options: [.withSecurityScope],
+                                 options: [],
                                  relativeTo: nil,
                                  bookmarkDataIsStale: &stale) else { return nil }
         _ = url.startAccessingSecurityScopedResource()
