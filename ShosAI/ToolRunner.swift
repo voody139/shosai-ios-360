@@ -12,7 +12,12 @@ enum ToolRunner {
 
     // MARK: Sandbox
 
-    static var sandbox: URL {
+    /// Folder the user picked in Files, or the app's own Documents folder when
+    /// nothing is picked. Set once at the top of run(); every tool resolves
+    /// relative paths here.
+    static var activeRoot: URL = ToolRunner.defaultSandbox
+
+    static var defaultSandbox: URL {
         let base = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let dir = base.appendingPathComponent("ShosSandbox", isDirectory: true)
         if !FileManager.default.fileExists(atPath: dir.path) {
@@ -21,12 +26,14 @@ enum ToolRunner {
         return dir
     }
 
+    static var sandbox: URL { activeRoot }
+
     static func resolve(_ path: String) -> URL? {
         let cleaned = path.trimmingCharacters(in: .whitespacesAndNewlines)
         if cleaned.contains("..") { return nil }
         if cleaned.hasPrefix("/") { return nil }
-        if cleaned.isEmpty { return sandbox }
-        return sandbox.appendingPathComponent(cleaned)
+        if cleaned.isEmpty { return activeRoot }
+        return activeRoot.appendingPathComponent(cleaned)
     }
 
     private static func readText(_ url: URL) -> String? {
@@ -140,6 +147,7 @@ enum ToolRunner {
 
     @MainActor
     static func run(name: String, arguments: String, store: ShosStore) async -> ToolRun {
+        activeRoot = store.pickedSandboxURL() ?? defaultSandbox
         let args = parse(arguments)
         switch name {
         case "Read", "read_file":
@@ -591,7 +599,9 @@ enum ToolRunner {
               let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
             return ToolRun(name: "TodoWrite", input: raw, output: "todos must be a JSON array of {text, done}.", status: .failure)
         }
-        store.todos = arr.map { ($0["text"] as? String ?? "", $0["done"] as? Bool ?? false) }
+        store.todos = arr.map { item in
+            (text: item["text"] as? String ?? "", done: item["done"] as? Bool ?? false)
+        }
         let listing = store.todos.map { ($0.done ? "- [x] " : "- [ ] ") + $0.text }.joined(separator: "\n")
         return ToolRun(name: "TodoWrite", input: raw, output: listing, status: .success)
     }

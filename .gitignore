@@ -6,4 +6,7 @@ Payload/
 *.xcarchive
 xcuserdata/
 *.xcuserdatad/
-.project.yml.bak
+
+# генератор ассетов — не часть приложения
+assets_build/
+*.zip

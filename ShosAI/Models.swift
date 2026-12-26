@@ -9,9 +9,9 @@ enum ThemeMode: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .system: return "System (Default)"
-        case .light: return "Light"
-        case .dark: return "Dark"
+        case .system: return "Системная"
+        case .light: return "Светлая"
+        case .dark: return "Тёмная"
         }
     }
 }
@@ -25,6 +25,14 @@ enum ThinkingLevel: String, CaseIterable, Identifiable, Codable {
         case .medium: return "Medium"
         case .high: return "High"
         case .xhigh: return "Extra High"
+        }
+    }
+    var title: String {
+        switch self {
+        case .low: return "Низкий"
+        case .medium: return "Средний"
+        case .high: return "Высокий"
+        case .xhigh: return "Максимальный"
         }
     }
     var apiValue: String { rawValue }
@@ -164,6 +172,24 @@ struct SkillItem: Identifiable, Codable, Equatable {
         self.instructions = instructions
         self.enabled = enabled
     }
+}
+
+struct AttachedFile: Identifiable, Codable, Equatable {
+    let id: UUID
+    var name: String
+    var text: String
+
+    init(id: UUID = UUID(), name: String, text: String) {
+        self.id = id
+        self.name = name
+        self.text = text
+    }
+}
+
+struct ModelGroup: Identifiable {
+    let id = UUID()
+    let title: String
+    let models: [ModelEntry]
 }
 
 struct ModelEntry: Identifiable, Codable, Equatable {

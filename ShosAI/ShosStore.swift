@@ -18,6 +18,7 @@ final class ShosStore: ObservableObject {
     @Published var rules: String
     @Published var themeMode: ThemeMode
     @Published var accentHex: String
+    @Published var backdrop: ShosBackdrop
 
     @Published var voiceEnabled: Bool
     @Published var voiceLanguage: String
@@ -26,7 +27,9 @@ final class ShosStore: ObservableObject {
     @Published var voiceListen: Bool
 
     @Published var projectFolder: String
-    @Published var buildServerURL: String
+    @Published var sandboxName: String
+    @Published var sandboxPath: String
+    @Published var sandboxBookmark: Data?
 
     // MARK: Live state
 
@@ -40,12 +43,17 @@ final class ShosStore: ObservableObject {
     @Published var models: [ModelEntry] = []
 
     @Published var draft = ""
+    @Published var attachment: AttachedFile?
     @Published var isProcessing = false
     @Published var errorMessage: String?
     @Published var terminal: [TerminalOutput] = []
     @Published var todos: [(text: String, done: Bool)] = []
 
     let voice = VoiceEngine()
+
+    /// Last resolved sandbox folder. ToolRunner reads this without hopping to
+    /// the main actor for every single file operation.
+    nonisolated(unsafe) static var sharedFolder: URL?
 
     private let defaults = UserDefaults.standard
     private var task: Task<Void, Never>?
@@ -54,6 +62,8 @@ final class ShosStore: ObservableObject {
     private var usageAnswer = 0
 
     var accentColor: Color { shosColor(fromHex: accentHex) }
+
+    var attachedName: String? { attachment?.name }
 
     var elapsedSeconds: Int {
         guard let start = startedAt else { return 0 }
@@ -71,14 +81,17 @@ final class ShosStore: ObservableObject {
         prompt = d.string(forKey: "prompt") ?? ShosPrompt.defaultPrompt
         rules = d.string(forKey: "rules") ?? ""
         themeMode = ThemeMode(rawValue: d.string(forKey: "theme_mode") ?? "") ?? .dark
-        accentHex = d.string(forKey: "accent_color") ?? "#5CA0FF"
+        accentHex = d.string(forKey: "accent_color") ?? "#FFFFFF"
+        backdrop = ShosBackdrop(rawValue: d.string(forKey: "backdrop") ?? "") ?? .black
         voiceEnabled = d.bool(forKey: "voice_engine")
         voiceLanguage = d.string(forKey: "voice_language") ?? "ru"
         voiceSpeed = d.object(forKey: "voice_speed") as? Double ?? 0.5
         voiceReactions = d.object(forKey: "voice_reactions") as? Bool ?? true
         voiceListen = d.object(forKey: "voice_listen") as? Bool ?? false
         projectFolder = d.string(forKey: "project_label") ?? "ShosSandbox"
-        buildServerURL = d.string(forKey: "build_server_url") ?? ""
+        sandboxName = d.string(forKey: "sandbox_name") ?? "Песочница"
+        sandboxPath = d.string(forKey: "sandbox_path") ?? ""
+        sandboxBookmark = d.data(forKey: "sandbox_bookmark")
 
         if let data = d.data(forKey: "sessions_json"),
            let saved = try? JSONDecoder().decode([Session].self, from: data) {
@@ -109,12 +122,15 @@ final class ShosStore: ObservableObject {
         d.set(rules, forKey: "rules")
         d.set(themeMode.rawValue, forKey: "theme_mode")
         d.set(accentHex, forKey: "accent_color")
+        d.set(backdrop.rawValue, forKey: "backdrop")
         d.set(voiceEnabled, forKey: "voice_engine")
         d.set(voiceLanguage, forKey: "voice_language")
         d.set(voiceSpeed, forKey: "voice_speed")
         d.set(voiceReactions, forKey: "voice_reactions")
         d.set(voiceListen, forKey: "voice_listen")
-        d.set(buildServerURL, forKey: "build_server_url")
+        d.set(sandboxName, forKey: "sandbox_name")
+        d.set(sandboxPath, forKey: "sandbox_path")
+        if let sandboxBookmark { d.set(sandboxBookmark, forKey: "sandbox_bookmark") }
     }
 
     private func persistSessions() {
@@ -133,6 +149,72 @@ final class ShosStore: ObservableObject {
         if let data = try? JSONEncoder().encode(skills) {
             defaults.set(data, forKey: "skills_json")
         }
+    }
+
+    // MARK: Sandbox folder
+
+    /// Stores a security-scoped bookmark to a folder the user picked in Files.
+    /// Tools resolve their paths against this folder when it is set.
+    func setSandboxFolder(_ url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let data = try url.bookmarkData(options: [.withSecurityScope],
+                                            includingResourceValuesForKeys: nil,
+                                            relativeTo: nil)
+            sandboxBookmark = data
+            sandboxName = url.lastPathComponent
+            sandboxPath = url.path
+            defaults.set(data, forKey: "sandbox_bookmark")
+            defaults.set(url.lastPathComponent, forKey: "sandbox_name")
+            defaults.set(url.path, forKey: "sandbox_path")
+        } catch {
+            errorMessage = "Не удалось закрепить папку: \(error.localizedDescription)"
+        }
+    }
+
+    /// Resolves the stored bookmark back into a usable folder URL.
+    /// Mirrored by a static cache so ToolRunner can read it without hopping
+    /// actors on every file call.
+    func sandboxURL() -> URL? {
+        guard let sandboxBookmark else { return nil }
+        var stale = false
+        guard let url = try? URL(resolvingBookmarkData: sandboxBookmark,
+                                 options: [.withSecurityScope],
+                                 relativeTo: nil,
+                                 bookmarkDataIsStale: &stale) else { return nil }
+        _ = url.startAccessingSecurityScopedResource()
+        if stale, let fresh = try? url.bookmarkData(options: [.withSecurityScope],
+                                                    includingResourceValuesForKeys: nil,
+                                                    relativeTo: nil) {
+            self.sandboxBookmark = fresh
+            defaults.set(fresh, forKey: "sandbox_bookmark")
+        }
+        ShosStore.sharedFolder = url
+        return url
+    }
+
+    static func resolveBookmark(_ data: Data?) -> URL? {
+        guard let data else { return nil }
+        var stale = false
+        guard let url = try? URL(resolvingBookmarkData: data,
+                                 options: [.withSecurityScope],
+                                 relativeTo: nil,
+                                 bookmarkDataIsStale: &stale) else { return nil }
+        _ = url.startAccessingSecurityScopedResource()
+        return url
+    }
+
+    /// Value ToolRunner reads at the top of each tool call.
+    func pickedSandboxURL() -> URL? { sandboxURL() }
+
+    func clearSandboxFolder() {
+        sandboxBookmark = nil
+        sandboxName = "Песочница"
+        sandboxPath = ""
+        defaults.removeObject(forKey: "sandbox_bookmark")
+        defaults.removeObject(forKey: "sandbox_path")
+        defaults.set("Песочница", forKey: "sandbox_name")
     }
 
     // MARK: Model list
@@ -262,7 +344,10 @@ final class ShosStore: ObservableObject {
     // MARK: Sending
 
     func send() {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty, let file = attachment {
+            text = "Посмотри файл \(file.name)"
+        }
         guard !text.isEmpty, !isProcessing else { return }
         messages.append(ChatMsg(role: .user, text: text))
         if messages.filter({ $0.role == .user }).count == 1 {
@@ -281,14 +366,23 @@ final class ShosStore: ObservableObject {
         startedAt = nil
     }
 
-    func importText(from url: URL) {
+    func attachFile(_ url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard let text = try? String(contentsOf: url, encoding: .utf8) else {
-            errorMessage = "Could not read the file."
-            return
+        let name = url.lastPathComponent
+        if let data = try? Data(contentsOf: url) {
+            if let text = String(data: data, encoding: .utf8) {
+                attachment = AttachedFile(name: name, text: String(text.prefix(200_000)))
+            } else {
+                attachment = AttachedFile(name: name, text: "[binary file: \(data.count) bytes]")
+            }
+        } else {
+            errorMessage = "Не удалось прочитать файл."
         }
-        draft = String(text.prefix(1_000_000))
+    }
+
+    func clearAttachment() {
+        attachment = nil
     }
 
     // MARK: Completion loop
@@ -420,12 +514,15 @@ final class ShosStore: ObservableObject {
         var out: [[String: Any]] = []
         out.append(["role": "system", "content": systemPrompt()])
         for m in messages where m.role == .user || m.role == .assistant {
-            let text = m.text
+            var text = m.text
             if text.isEmpty { continue }
+            if m.role == .user, let file = attachment, m.id == messages.last(where: { $0.role == .user })?.id {
+                text += "\n\nПрикреплённый файл \(file.name):\n```\n" + file.text + "\n```"
+            }
             out.append(["role": m.role.rawValue, "content": text])
         }
         if out.count == 1 {
-            out.append(["role": "user", "content": "Continue."])
+            out.append(["role": "user", "content": "Продолжай."])
         }
         return out
     }

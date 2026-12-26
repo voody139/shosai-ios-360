@@ -1,20 +1,66 @@
 import SwiftUI
 import UIKit
 
-// 3.6.0 appearance: theme_mode (system/light/dark), accent_color, Liquid Glass
-// cards, and the dark-first palette the Android build ships with.
+// Typography: Inter for text, JetBrains Mono for code. Both are bundled in
+// ShosAI/Fonts and registered through UIAppFonts in Info.plist.
+
+enum ShosFont {
+    static func regular(_ size: CGFloat) -> Font { .custom("Inter-Regular", size: size) }
+    static func medium(_ size: CGFloat) -> Font { .custom("Inter-Medium", size: size) }
+    static func semibold(_ size: CGFloat) -> Font { .custom("Inter-SemiBold", size: size) }
+    static func bold(_ size: CGFloat) -> Font { .custom("Inter-Bold", size: size) }
+    static func extraBold(_ size: CGFloat) -> Font { .custom("Inter-ExtraBold", size: size) }
+
+    static func mono(_ size: CGFloat) -> Font { .custom("JetBrainsMono-Regular", size: size) }
+    static func monoMedium(_ size: CGFloat) -> Font { .custom("JetBrainsMono-Medium", size: size) }
+    static func monoSemibold(_ size: CGFloat) -> Font { .custom("JetBrainsMono-SemiBold", size: size) }
+    static func monoBold(_ size: CGFloat) -> Font { .custom("JetBrainsMono-Bold", size: size) }
+}
+
+// Palette: black canvas, elevated greys, white as the active colour — the
+// layout the reference screen uses.
 
 enum ShosPalette {
-    static let canvas = Color(red: 0.043, green: 0.047, blue: 0.059)
-    static let surface = Color(red: 0.086, green: 0.094, blue: 0.114)
-    static let surfaceHi = Color(red: 0.118, green: 0.129, blue: 0.153)
-    static let line = Color.white.opacity(0.09)
-    static let text = Color(red: 0.95, green: 0.96, blue: 0.98)
-    static let textDim = Color(red: 0.55, green: 0.58, blue: 0.64)
-    static let accent = Color(red: 0.36, green: 0.63, blue: 1.0)
-    static let green = Color(red: 0.30, green: 0.85, blue: 0.52)
-    static let red = Color(red: 1.0, green: 0.42, blue: 0.42)
-    static let yellow = Color(red: 1.0, green: 0.78, blue: 0.30)
+    static let canvas = Color(red: 0.024, green: 0.024, blue: 0.027)
+    static let surface = Color(red: 0.086, green: 0.086, blue: 0.094)
+    static let surfaceHi = Color(red: 0.125, green: 0.125, blue: 0.137)
+    static let line = Color.white.opacity(0.08)
+    static let lineStrong = Color.white.opacity(0.16)
+    static let text = Color(red: 0.965, green: 0.965, blue: 0.973)
+    static let textDim = Color(red: 0.557, green: 0.557, blue: 0.596)
+    static let textFaint = Color(red: 0.38, green: 0.38, blue: 0.42)
+    static let green = Color(red: 0.36, green: 0.85, blue: 0.58)
+    static let red = Color(red: 1.0, green: 0.44, blue: 0.44)
+    static let yellow = Color(red: 1.0, green: 0.80, blue: 0.34)
+    static let blue = Color(red: 0.42, green: 0.66, blue: 1.0)
+    static let violet = Color(red: 0.63, green: 0.55, blue: 1.0)
+    static let pink = Color(red: 1.0, green: 0.45, blue: 0.68)
+}
+
+enum ShosBackdrop: String, CaseIterable, Identifiable {
+    case black, midnight, amber, emerald, rose
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .black: return "Чёрный"
+        case .midnight: return "Полночь"
+        case .amber: return "Янтарь"
+        case .emerald: return "Изумруд"
+        case .rose: return "Роза"
+        }
+    }
+
+    var asset: String? {
+        switch self {
+        case .black: return nil
+        case .midnight: return "WallMidnight"
+        case .amber: return "WallAmber"
+        case .emerald: return "WallEmerald"
+        case .rose: return "WallRose"
+        }
+    }
 }
 
 struct ShosBackground: View {
@@ -23,11 +69,14 @@ struct ShosBackground: View {
     var body: some View {
         ZStack {
             ShosPalette.canvas.ignoresSafeArea()
-            RadialGradient(
-                colors: [store.accentColor.opacity(0.16), .clear],
-                center: .topLeading, startRadius: 10, endRadius: 460
-            )
-            .ignoresSafeArea()
+            if let name = store.backdrop.asset, let image = UIImage(named: name) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .ignoresSafeArea()
+                    .opacity(0.85)
+                    .overlay(ShosPalette.canvas.opacity(0.45).ignoresSafeArea())
+            }
         }
     }
 }
@@ -50,7 +99,7 @@ extension View {
     }
 }
 
-func shosColor(fromHex hex: String, fallback: Color = ShosPalette.accent) -> Color {
+func shosColor(fromHex hex: String, fallback: Color = ShosPalette.text) -> Color {
     var s = hex.trimmingCharacters(in: .whitespacesAndNewlines)
     if s.hasPrefix("#") { s.removeFirst() }
     guard s.count == 6, let v = UInt64(s, radix: 16) else { return fallback }

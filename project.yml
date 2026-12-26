@@ -9,7 +9,7 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "3.6.0"
     CURRENT_PROJECT_VERSION: "26"
-    DEVELOPMENT_LANGUAGE: en
+    DEVELOPMENT_LANGUAGE: ru
 targets:
   ShosAI:
     type: application
@@ -17,20 +17,26 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: ShosAI
+        excludes:
+          - "Info.plist"
+          - "Resources/Wallpapers/**"
+          - "Fonts/**"
+          - "Assets.xcassets/**"
+      - path: ShosAI/Assets.xcassets
+      - path: ShosAI/Resources/Wallpapers
+        buildPhase: resources
+      - path: ShosAI/Fonts
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.shos.ai
         PRODUCT_NAME: ShosAI
-        GENERATE_INFOPLIST_FILE: YES
+        GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: ShosAI/Info.plist
-        INFOPLIST_KEY_CFBundleDisplayName: ShosAI
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: ShosAI uses the microphone for voice conversation.
-        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: ShosAI listens when you ask it to speak with you.
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGN_IDENTITY: ""
+        SWIFT_STRICT_CONCURRENCY: minimal
