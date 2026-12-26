@@ -1,79 +1,95 @@
-# ShosAI 3.6.0 for iOS
+# ShosAI 3.6.0 для iOS
 
-A full iOS build of **ShosAI 3.6.0** — the same interface and the same feature
-set as the `com.shos.ai` Android app (versionName `3.6.0`, versionCode `26`),
-written in SwiftUI.
+Полная iOS-сборка **ShosAI 3.6.0** — тот же интерфейс и тот же набор функций,
+что у Android-приложения `com.shos.ai` (versionName `3.6.0`, versionCode `26`),
+на SwiftUI.
 
-The Android APK was taken apart with apktool and jadx to read the real thing
-rather than guess: the settings enum, the tool registry, the provider list,
-the thinking levels, the settings keys, the prompt and the screen labels.
+APK разбирался через apktool и jadx, поэтому переносилось не «по мотивам», а по
+настоящему: перечисление разделов настроек, реестр инструментов, список
+провайдеров, уровни размышлений, ключи настроек, системный промпт, подписи
+экранов.
 
-## Interface
+## Интерфейс
 
-Three tabs, as on Android:
+Четыре вкладки, как на референсном экране:
 
-- **Chat** — top bar with status dot, elapsed timer and session title; the
-  empty state with the sparkles mark and four hints; transcript with user
-  bubbles, assistant blocks, a Thinking block, and collapsible tool blocks
-  that show `+` green / `−` red diff lines and Working / Done / Failed.
-- **Sessions** — favorites, all sessions, swipe to delete.
-- **Settings** — the sections in the APK order: Model provider, Conversation
-  length, AI rules, Voice, Screen control, Skills, APK builder, plus
-  Environment, Plugins, Prompt and Appearance.
+- **Чат** — сверху слева меню, по центру `ShosAI` со стрелкой, справа создание
+  нового диалога. Пустой экран: знак-розетка, надпись `ShosAI` и
+  «Задай вопрос, начни диалог или воспользуйся инструментами». Поле ввода —
+  пилюля с плюсом слева и круглой кнопкой отправки справа.
+- **Шесть плиток**: Песочница, Поиск в интернете, Генерация изображений,
+  Анализ файлов, Выполнить код, Больше инструментов.
+- **Песочница** — файлы выбранной папки: размеры, значки типов, переход внутрь,
+  вложить файл в сообщение.
+- **История** — счётчики диалогов, сообщений и вызовов инструментов, поиск по
+  названиям и тексту, фильтр избранного, карточки диалогов.
+- **Настройки** — Провайдер и ключ, Длина диалога, Папка для работы, Правила,
+  Системный промпт, Навыки, Плагины, Озвучивание, Тема и фон, О приложении.
 
-Labels match the 3.6.0 strings: `Ask ShosAI`, `Type a message`,
-`New session`, `More models`, `Search models`, `Thinking`, `Working`,
-`Done`, `Not chosen`, `Not set`.
+Тема: чёрный холст, белый как активный цвет, интерфейс на русском.
 
-## Tools — the 3.6.0 registry, 36 definitions
+## Инструменты — реестр 3.6.0, 36 определений
 
 `Read`, `ReadFiles`, `Write`, `Edit`, `Glob`, `Grep`, `LS`, `Bash`,
-`run_command`, the file aliases (`read_file`, `write_file`, `edit_file`,
-`glob`, `grep`, `list_dir`, `make_dir`, `delete_path`, `rename_path`,
-`move_path`, `copy_path`, `stat`), `TodoWrite`, `WebFetch`, `WebSearch`,
+`run_command`, алиасы файлов (`read_file`, `write_file`, `edit_file`, `glob`,
+`grep`, `list_dir`, `make_dir`, `delete_path`, `rename_path`, `move_path`,
+`copy_path`, `stat`), `TodoWrite`, `WebFetch`, `WebSearch`,
 `AskUserQuestion`, `Skill`, `SkillList`, `SkillInstall`, `SkillRemove`,
-`VoiceListening`, `ImageStatus`, `GenerateImage`, `EditImage`, `SendImage`,
-and `plugin_<id>_call` for every connected MCP server.
+`VoiceListening`, `ImageStatus`, `GenerateImage`, `EditImage`, `SendImage` и
+`plugin_<id>_call` для каждого подключённого MCP-сервера.
 
-`Bash` is a POSIX-subset interpreter over the app sandbox. iOS has no process
-spawn, so `pwd`, `ls`, `cat`, `echo`, `mkdir`, `touch`, `rm`, `cp`, `mv`,
-`wc`, `head`, `tail`, `grep`, `find` and `date` run in-process, and anything
-else reports why it cannot.
+`Bash` — встроенный интерпретатор подмножества POSIX поверх песочницы: `pwd`,
+`ls`, `cat`, `echo`, `mkdir`, `touch`, `rm`, `cp`, `mv`, `wc`, `head`, `tail`,
+`grep`, `find`, `date`. iOS не даёт запускать процессы, поэтому остальные
+команды отвечают причиной отказа.
 
-## Providers and models
+## Папка песочницы
 
-- Providers: `opencode`, `custom`.
-- Thinking levels: Low, Medium, High, Extra High — sent as `reasoning_effort`
-  on custom endpoints.
-- `/models` fetch, grouped by the 13 families from `ModelCatalog` (Claude,
-  GPT, Gemini, Grok, GLM, Kimi, Qwen, DeepSeek, MiniMax, MiMo, Muse, Mistral,
-  Llama), with search.
+Пользователь выбирает любую папку через «Файлы». Хранится security-scoped
+bookmark, и все инструменты агента разрешают относительные пути внутри неё.
+Пока папка не выбрана, работает `Documents/ShosSandbox`.
 
-## Plugins
+## Провайдеры и модели
 
-MCP over JSON-RPC 2.0: `initialize` + `notifications/initialized`,
-`tools/list` with cursor pagination, `tools/call`, the `Mcp-Session-Id`
-header, `MCP-Protocol-Version: 2025-06-18`, 401 access-key entry, and both
-JSON and SSE responses.
+- Провайдеры: `opencode`, `custom`.
+- Уровни размышлений: Низкий, Средний, Высокий, Максимальный — уходят как
+  `reasoning_effort`.
+- `/models`, группировка по 13 семействам из `ModelCatalog`, поиск.
 
-## Voice and appearance
+## Плагины
 
-- System ru-RU speech, six languages, speed slider, reaction toggle.
-- Theme system / light / dark, six accent colors, Liquid Glass cards with a
-  material fallback below iOS 26.
+MCP по JSON-RPC 2.0: `initialize` + `notifications/initialized`, `tools/list`
+с курсором, `tools/call`, `Mcp-Session-Id`, `MCP-Protocol-Version: 2025-06-18`,
+ключ доступа при 401, разбор JSON и SSE.
 
-## What iOS cannot carry
+## Чего нет и почему
 
-Stated in the UI rather than hidden:
+| Раздел | Почему убран |
+|---|---|
+| APK builder | Собирает через Java, Gradle и Android SDK, которых на iOS нет. Секция, поле в настройках и ключ удалены. |
+| Screen control | Нужен AccessibilityService, который iOS не даёт сторонним приложениям. |
+| ONNX-голос | Озвучка идёт системным голосом, выбор скорости и языка остался. |
 
-| Section | On Android | On iOS |
-|---|---|---|
-| Screen control | AccessibilityService reads and taps the screen | iOS grants no such access to third-party apps; the section exists for parity and says so |
-| APK builder | Java, Gradle and Android SDK run in the app's own prefix | iOS cannot run that toolchain; the section keeps the build service URL and the version readout |
-| Images | ONNX models on disk | `ImageStatus` reports that no image model is configured |
-| Bash | real shell in a Linux prefix | in-process interpreter over the app sandbox |
+## Оформление и код
 
-## Build
+- Код в ответах модели разбивается на текст и блоки: JetBrains Mono, подпись
+  языка, кнопка копирования, подсветка ключевых слов, строк, чисел, комментариев
+  и типов.
+- Блок инструмента: `●` в работе, `✓` готово, `✕` ошибка, `+` зелёным и `−`
+  красным в диффе, вывод сворачивается.
+- Блок размышлений и список задач.
+- Фон чата: чёрный, полночь, янтарь, изумруд, роза.
+
+## Что лежит в бандле
+
+- Inter 4.1 (5 начертаний) и JetBrains Mono 2.304 (5 начертаний) — 10 файлов,
+  регистрируются через `UIAppFonts`.
+- Значок приложения: розетка, светлый и тёмный варианты.
+- Четыре фона 1170×2532.
+
+Итого около 14 МБ: 2.6 МБ кода, 11 МБ фоны, 3.4 МБ шрифты.
+
+## Сборка
 
 ```
 xcodegen generate --spec project.yml
@@ -82,12 +98,8 @@ xcodebuild -project ShosAI.xcodeproj -scheme ShosAI -configuration Release \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-GitHub Actions: `.github/workflows/ios-ipa.yml` on `macos-26` with Xcode 26 —
-generates the project with XcodeGen, builds Release, packages
-`ShosAI-3.6.0-unsigned.ipa`, uploads it as an artifact and publishes it to the
-v3.6.0 release.
+GitHub Actions: `.github/workflows/ios-ipa.yml`, `macos-26` с Xcode 26 —
+XcodeGen, Release, `ShosAI-3.6.0-unsigned.ipa`, артефакт и релиз `v3.6.0`.
 
-The IPA is **not signed**. Sign it with your own Apple Developer certificate
-before installing.
-
-Bundle id `com.shos.ai`, version `3.6.0`, build `26`, minimum iOS 17.0.
+IPA **не подписан**. Перед установкой подпишите своим сертификатом Apple
+Developer. Bundle id `com.shos.ai`, версия `3.6.0`, сборка `26`, минимум iOS 17.0.
