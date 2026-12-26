@@ -1,0 +1,118 @@
+name: Build ShosAI 3.6.0 IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shosai-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_VERSION: "3.6.0"
+  BUILD_NUMBER: "26"
+
+jobs:
+  build-ipa:
+    name: Build unsigned ShosAI 3.6.0 IPA
+    runs-on: macos-26
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Select Xcode 26
+        run: |
+          set -euo pipefail
+          ls -d /Applications/Xcode_26*.app
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
+          swift --version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Build app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ShosAI.xcodeproj \
+            -scheme ShosAI \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | tail -n 250
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ShosAI-360-build-log
+          path: |
+            build.log
+            project.yml
+          if-no-files-found: ignore
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          app="build/Build/Products/Release-iphoneos/ShosAI.app"
+          test -d "$app"
+          rm -rf Payload && mkdir Payload
+          cp -R "$app" Payload/
+          zip -qr "ShosAI-${APP_VERSION}-unsigned.ipa" Payload
+          ls -lh "ShosAI-${APP_VERSION}-unsigned.ipa"
+          unzip -l "ShosAI-${APP_VERSION}-unsigned.ipa" | head -15
+          unzip -p "ShosAI-${APP_VERSION}-unsigned.ipa" "Payload/ShosAI.app/Info.plist" > /tmp/ipa_info.plist
+          plutil -lint /tmp/ipa_info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" /tmp/ipa_info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /tmp/ipa_info.plist
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: ShosAI-${{ env.APP_VERSION }}-unsigned-ipa
+          path: ShosAI-${{ env.APP_VERSION }}-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APP_VERSION }}
+          name: ShosAI ${{ env.APP_VERSION }} for iOS
+          make_latest: true
+          body: |
+            ShosAI ${{ env.APP_VERSION }} as an unsigned iOS build — the full copy of the 3.6.0 interface and feature set.
+
+            - Chat, sessions and favorites, same screen layout as 3.6.0.
+            - Settings sections as in 3.6.0: Model provider, Conversation length, AI rules, Voice, Screen control, Skills, APK builder, Environment, Plugins, Prompt, Appearance.
+            - 36 tools with the 3.6.0 names: Read, ReadFiles, Write, Edit, Glob, Grep, LS, Bash, run_command, file aliases, TodoWrite, WebFetch, WebSearch, AskUserQuestion, the Skill family, the Image family and plugin tools.
+            - MCP plugins over JSON-RPC 2.0 with the initialize handshake, tools/list pagination and tools/call.
+            - Thinking levels Low / Medium / High / Extra High, provider selection, model list grouped by family.
+            - Voice: system ru-RU speech, six languages, speed.
+            - Theme: system / light / dark, six accent colors.
+
+            The file is not signed. Sign it with your own Apple Developer certificate before installing.
+          files: ShosAI-${{ env.APP_VERSION }}-unsigned.ipa
+
+      - name: Collect build errors
+        if: failure()
+        run: |
+          echo "### Build failed — tail of xcodebuild" >> "$GITHUB_STEP_SUMMARY"
+          tail -n 120 build.log >> "$GITHUB_STEP_SUMMARY" || true

@@ -1,0 +1,36 @@
+name: ShosAI
+options:
+  bundleIdPrefix: com.shos
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "3.6.0"
+    CURRENT_PROJECT_VERSION: "26"
+    DEVELOPMENT_LANGUAGE: en
+targets:
+  ShosAI:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: ShosAI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.shos.ai
+        PRODUCT_NAME: ShosAI
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: ShosAI/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: ShosAI
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: ShosAI uses the microphone for voice conversation.
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: ShosAI listens when you ask it to speak with you.
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
